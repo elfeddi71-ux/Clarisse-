@@ -1,0 +1,67 @@
+const CLARIS_MEM_KEY = "claris_memory_v1";
+const CLARIS_WEIGHTS_KEY = "claris_muse_weights_v1";
+
+function saveClarisMemory(block) {
+  try {
+    const prev = localStorage.getItem(CLARIS_MEM_KEY) || "";
+    const next = prev ? `${prev}\n---\n${block}` : block;
+    localStorage.setItem(CLARIS_MEM_KEY, next);
+    return next;
+  } catch (_) {
+    return block;
+  }
+}
+
+function saveMuseWeights(net) {
+  try {
+    if (net && net.weights) {
+      localStorage.setItem(CLARIS_WEIGHTS_KEY, JSON.stringify(net.weights));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function loadMuseWeights(net) {
+  try {
+    const raw = localStorage.getItem(CLARIS_WEIGHTS_KEY);
+    if (!raw || !net || typeof net.learn !== "function") return false;
+    net.learn(JSON.parse(raw));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function clarisHandleCommand(inputText) {
+  const text = String(inputText || "").trim();
+  if (!text) return null;
+
+  if (text.startsWith("[MEMOIRE]")) {
+    saveClarisMemory(text);
+    return `Mémoire enregistrée en local (${text.length} caractères).`;
+  }
+
+  if (text.startsWith("/learn ")) {
+    const [, node, rewardRaw] = text.split(/\s+/);
+    const reward = Number(rewardRaw ?? 1);
+    if (typeof museNet !== "undefined" && museNet && typeof museNet.learn === "function") {
+      museNet.learn(node, reward);
+      saveMuseWeights(museNet);
+      return `Poids mis à jour pour "${node}" (signal ${reward}).`;
+    }
+    return `Signal "${node || "default"}" (${reward}) enregistré en local.`;
+  }
+
+  if (text.startsWith("/status")) {
+    const mem = localStorage.getItem(CLARIS_MEM_KEY) || "";
+    return `Claris active en local. Mémoire stockée : ${mem.length} caractères.`;
+  }
+
+  return null;
+}
+
+if (typeof museNet !== "undefined" && museNet) {
+  loadMuseWeights(museNet);
+}
